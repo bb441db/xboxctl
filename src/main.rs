@@ -547,15 +547,7 @@ fn info(device: Option<&str>, trace: bool) -> Result<(), String> {
 /// Start the controller and print what it says about itself: the Hello and
 /// the firmware components.
 fn print_info(controller: &Controller, link: &mut UsbLink) -> Result<(), String> {
-    // bcdDevice, read from the plain USB device descriptor: this is the
-    // version a host checks without ever talking UFU (Windows's own
-    // doesDeviceNeedUpdate, an Xbox console's dashboard), so print it even
-    // when nothing below succeeds.
-    let (announce_major, announce_minor) = controller.firmware_major_minor();
-    println!("Announce       {announce_major}.{announce_minor}  (bcdDevice; what a host checks without reading any component's firmware)");
-
-    let hello = start_device(link)?;
-    if let Some(hello) = &hello {
+    if let Some(hello) = start_device(link)? {
         println!(
             "Device ID      {}",
             usb::hex(&hello.device_id).replace(' ', "")
@@ -586,32 +578,11 @@ fn print_info(controller: &Controller, link: &mut UsbLink) -> Result<(), String>
         "Update protocol {} (flags {:#04x}), max write {:#x} bytes",
         ufu_info.protocol, ufu_info.flags, ufu_info.max_write
     );
-    let mut component_3 = None;
     for component in 1..=7 {
         if let Some(version) = ufu.query_version(component)? {
-            if component == 3 {
-                component_3 = Some(version.version);
-            }
             println!(
                 "  {}",
                 format_component(controller.vendor_id, controller.product_id, &version)
-            );
-        }
-    }
-    // Component 3 is "the release version" (docs/protocol.md): on a healthy
-    // controller it's what bcdDevice (and the Hello) announce too. If an
-    // update leaves them disagreeing, component 3 genuinely holds the new
-    // code (the controller works), but any host that trusts the announce
-    // instead of asking UFU will keep reporting this device as needing an
-    // update, on every reconnect, forever.
-    if let Some(component_3) = component_3 {
-        let (c3_major, c3_minor) = (component_3.0[0] as u8, component_3.0[1] as u8);
-        if (c3_major, c3_minor) != (announce_major, announce_minor) {
-            println!(
-                "  WARNING: announced firmware {announce_major}.{announce_minor} does not \
-                 match component 3's {component_3} — the update most likely succeeded \
-                 (component 3 took the new code), but this device will keep reporting \
-                 itself as needing an update until whatever it announces catches up"
             );
         }
     }
