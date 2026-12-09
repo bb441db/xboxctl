@@ -5,7 +5,7 @@ use crate::gip::frame::{self, Ack, Packet, Sequence};
 use crate::gip::rdhm::{Component, Package, Version};
 use crate::gip::ufu::{self, ComponentVersion, Info, Status};
 use sha1::{Digest, Sha1};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
 /// A packet transport to one controller's GIP interrupt endpoints.
@@ -30,6 +30,10 @@ pub struct Options {
     pub ack_timeout: Duration,
     pub reset_timeout: Duration,
     pub iterations: u32,
+    /// Run BeginUpdate/CompleteUpdate for every component even if its
+    /// version already matches the package. Per-block writes are still
+    /// skipped where the hash already matches (see `update_component`).
+    pub force: bool,
 }
 
 impl Default for Options {
@@ -41,6 +45,7 @@ impl Default for Options {
             ack_timeout: Duration::from_millis(500),
             reset_timeout: Duration::from_secs(120),
             iterations: 10,
+            force: false,
         }
     }
 }
@@ -546,9 +551,14 @@ impl<'a, L: Link> Updater<'a, L> {
             device.insert(component.id, self.get_version(component.id)?);
         }
         // Refuse packages built for another flash layout before writing
-        // anything (e.g. MERL 5.3's 0x7f000 images on 0x7e000 partitions).
+        // anything (e.g. MERL 5.3's 0x7f000 images on 0x7e000 partitions). A
+        // reported size of 0 is not a real partition capacity -- it's an
+        // inactive bank sharing a region with another component (e.g. DELP's
+        // 3/4 at 0x10027000) that isn't mapped until it's selected active, so
+        // skip the check rather than treating it as "doesn't fit".
         for component in package.components.iter().filter(|c| !c.is_critical()) {
             if let Some(size) = device.get(&component.id).and_then(|v| v.partition_size)
+                && size > 0
                 && component.data.len() as u64 > u64::from(size)
             {
                 return Err(format!(
@@ -587,13 +597,19 @@ impl<'a, L: Link> Updater<'a, L> {
             .filter_map(|planned| package.components.iter().find(|c| c.id == planned.id))
             .collect();
 
+        // BeginUpdate erases its region before every write, so forcing a
+        // rewrite must happen once per component, not on every convergence
+        // pass below -- otherwise each pass re-erases what the previous one
+        // just wrote back and the loop never converges.
+        let mut forced: BTreeSet<u32> = BTreeSet::new();
         let mut verified = false;
         let mut changed = false;
         for _ in 0..self.options.iterations {
             verified = true;
             for component in &order {
                 let version = self.get_version(component.id)?;
-                if version.version == component.version {
+                let force = self.options.force && forced.insert(component.id);
+                if !force && version.version == component.version {
                     self.emit(Event::UpToDate {
                         component: component.id,
                     });
@@ -855,6 +871,28 @@ mod tests {
             !events
                 .iter()
                 .any(|e| matches!(e, Event::Begin { .. } | Event::Reset))
+        );
+    }
+
+    #[test]
+    fn force_rewrites_an_up_to_date_device() {
+        let package = package();
+        let mut link = MockLink::new(Version([5, 17, 3202, 0]));
+        run(&mut link, &package).0.unwrap();
+        link.replug();
+        let mut events = Vec::new();
+        let mut record = |event: &Event| events.push(event.clone());
+        let options = Options {
+            ack_timeout: Duration::ZERO,
+            force: true,
+            ..Options::default()
+        };
+        let result = Updater::new(&mut link, options, &mut record).run(&package);
+        assert_eq!(result, Ok(true));
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Begin { component: 3, .. }))
         );
     }
 
