@@ -1,7 +1,7 @@
 title: xboxctl
 description: Update Xbox controller firmware on Linux and macOS
-url: https://bb441db.github.io
-baseurl: /xboxctl
+url: https://xboxctl.bb441db.dev
+baseurl: ""
 theme: just-the-docs
 color_scheme: xbox
 

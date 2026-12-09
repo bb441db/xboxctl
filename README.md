@@ -49,13 +49,13 @@ to a release tag to install that release. The binaries have no runtime
 dependencies; you can also download them from the releases page directly.
 
 On Linux, install the udev rule so that `xboxctl` runs without root. On
-macOS, run it with `sudo`. See the documentation for [permissions](https://bb441db.github.io/xboxctl/#permissions).
+macOS, run it with `sudo`. See the documentation for [permissions](https://xboxctl.bb441db.dev/#permissions).
 
 ## Documentation
 
-- [Usage, permissions, and calibration](https://bb441db.github.io/xboxctl/)
-- [Xbox Nano Controller](https://bb441db.github.io/xboxctl/nano/)
-- [Firmware update protocol](https://bb441db.github.io/xboxctl/protocol/)
-- [SteamOS guide](https://bb441db.github.io/xboxctl/steamos/)
-- [macOS wired controller driver](https://bb441db.github.io/xboxctl/macos-driver/)
-- [Building from source](https://bb441db.github.io/xboxctl/#building-from-source)
+- [Usage, permissions, and calibration](https://xboxctl.bb441db.dev/)
+- [Xbox Nano Controller](https://xboxctl.bb441db.dev/nano/)
+- [Firmware update protocol](https://xboxctl.bb441db.dev/protocol/)
+- [SteamOS guide](https://xboxctl.bb441db.dev/steamos/)
+- [macOS wired controller driver](https://xboxctl.bb441db.dev/macos-driver/)
+- [Building from source](https://xboxctl.bb441db.dev/#building-from-source)
