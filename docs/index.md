@@ -30,7 +30,7 @@ Wireless Adapter or Bluetooth are not supported.
 | Xbox Series X\|S Controller | `045e:0b12` | MERL | ✅ |
 | Xbox Nano Controller | `045e:0b4e` | TALA | ✅ |
 | Xbox One S Controller | `045e:02ea` | CRET | ✅ |
-| Xbox Elite Controller Series 2 | `045e:0b00` | DELP | ❌ |
+| Xbox Elite Controller Series 2 | `045e:0b00` | DELP | ✅ |
 | Xbox Adaptive Controller | `045e:0b0a` | ZEPH | ❌ |
 | Xbox Adaptive Joystick | `045e:0b1a`, `045e:0b1c` | DURA | ❌ |
 | Xbox One Elite Controller | `045e:02e3` | TROY | ❌ |

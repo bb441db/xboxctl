@@ -94,6 +94,9 @@ enum Command {
         /// Show the package and what would change, without writing anything.
         #[arg(long)]
         dry_run: bool,
+        /// Rewrite every component even if its version already matches.
+        #[arg(long)]
+        force: bool,
         /// Skip the confirmation prompt.
         #[arg(long)]
         yes: bool,
@@ -212,10 +215,18 @@ fn main() {
             latest,
             device,
             dry_run,
+            force,
             yes,
         } => {
             let source = if latest { None } else { image.as_deref() };
-            if let Err(error) = update(source, device.as_deref(), dry_run, yes, trace_packets) {
+            if let Err(error) = update(
+                source,
+                device.as_deref(),
+                dry_run,
+                force,
+                yes,
+                trace_packets,
+            ) {
                 eprintln!("Update failed: {error}");
                 std::process::exit(1);
             }
@@ -656,14 +667,18 @@ fn update(
     image: Option<&Path>,
     device: Option<&str>,
     dry_run: bool,
+    force: bool,
     yes: bool,
     trace: bool,
 ) -> Result<(), String> {
     if let Ok(usb::AnyDevice::Nano(nano)) = usb::select_device(device) {
+        if force {
+            return Err("--force is not supported for Nano devices".to_owned());
+        }
         println!("{}", describe_nano(&nano));
         return nano::update(&nano, image, dry_run, yes, trace);
     }
-    update_gip(image, device, dry_run, yes, trace)
+    update_gip(image, device, dry_run, force, yes, trace)
 }
 
 /// Install `image` on a GIP controller, or the feed's current firmware when
@@ -672,6 +687,7 @@ fn update_gip(
     image: Option<&Path>,
     device: Option<&str>,
     dry_run: bool,
+    force: bool,
     yes: bool,
     trace: bool,
 ) -> Result<(), String> {
@@ -760,7 +776,7 @@ fn update_gip(
             );
         }
     }
-    if !plan.needs_update() {
+    if !plan.needs_update() && !force {
         println!("The controller already runs this firmware; nothing to do.");
         return Ok(());
     }
@@ -791,7 +807,11 @@ fn update_gip(
     let mut report = |event: &Event| progress.event(event);
     // Already written blocks are skipped on the next run, so an interrupted
     // update continues where it stopped.
-    Updater::new(&mut link, Options::default(), &mut report)
+    let options = Options {
+        force,
+        ..Options::default()
+    };
+    Updater::new(&mut link, options, &mut report)
         .run(&package)
         .map_err(|error| {
             format!(
