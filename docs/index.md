@@ -7,10 +7,11 @@ description: xboxctl is an open source command line tool that updates Xbox contr
 # Update Xbox controller firmware on Linux and macOS
 {: .no_toc }
 
-`xboxctl` inspects and updates the firmware of Xbox (GIP) controllers from
-Linux and macOS, without the Xbox Accessories app. It speaks the same
-[firmware update protocol]({% link protocol.md %}) ("UFU", carried in GIP command `0x0c`) as the
-Windows updater and downloads firmware from the same Microsoft feed.
+`xboxctl` inspects and updates supported Xbox controllers from Linux and
+macOS, without the Xbox Accessories app. GIP controllers use Microsoft's
+[UFU protocol]({% link protocol.md %}); the Xbox Nano uses Microsoft's
+[Companion Protocol]({% link nano.md %}) over HID. Firmware comes from the
+public feed for GIP devices and the flight feed for the Nano.
 
 <details open markdown="block">
   <summary>Contents</summary>
@@ -27,8 +28,9 @@ Wireless Adapter or Bluetooth are not supported.
 | Controller | USB ID | Codename | Tested |
 |------------|--------|----------|:------:|
 | Xbox Series X\|S Controller | `045e:0b12` | MERL | ✅ |
+| Xbox Nano Controller | `045e:0b4e` | TALA | ✅ |
 | Xbox One S Controller | `045e:02ea` | CRET | ✅ |
-| Xbox Elite Controller Series 2 | `045e:0b00` | DELP | ❌ |
+| Xbox Elite Controller Series 2 | `045e:0b00` | DELP | ✅ |
 | Xbox Adaptive Controller | `045e:0b0a` | ZEPH | ❌ |
 | Xbox Adaptive Joystick | `045e:0b1a`, `045e:0b1c` | DURA | ❌ |
 | Xbox One Elite Controller | `045e:02e3` | TROY | ❌ |
@@ -185,11 +187,18 @@ range of each trigger with the raw replies.
 `xboxctl` detaches `xpad` from the controller while it runs and needs
 read/write access to the controller's USB device node. Install this udev rule
 once to run it without root. It gives the logged-in user access to GIP
-controllers (USB class `ff/47/d0`):
+controllers (USB class `ff/47/d0`) and to the Nano Controller / Pendragon
+family, which are plain HID devices matched by VID/PID instead:
 
 ```bash
-echo 'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="ff", ATTR{bDeviceSubClass}=="47", ATTR{bDeviceProtocol}=="d0", TAG+="uaccess"' \
-  | sudo tee /etc/udev/rules.d/70-xboxctl.rules
+sudo tee /etc/udev/rules.d/70-xboxctl.rules >/dev/null <<'EOF'
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="ff", ATTR{bDeviceSubClass}=="47", ATTR{bDeviceProtocol}=="d0", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b1d", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b45", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b46", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b4c", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b4e", TAG+="uaccess"
+EOF
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 

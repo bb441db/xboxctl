@@ -95,15 +95,22 @@ passwd
 
 ### Add the rule
 
-Run these two commands and enter your password when asked:
+Run these commands and enter your password when asked:
 
 ```bash
-echo 'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="ff", ATTR{bDeviceSubClass}=="47", ATTR{bDeviceProtocol}=="d0", TAG+="uaccess"' \
-  | sudo tee /etc/udev/rules.d/70-xboxctl.rules
+sudo tee /etc/udev/rules.d/70-xboxctl.rules >/dev/null <<'EOF'
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="ff", ATTR{bDeviceSubClass}=="47", ATTR{bDeviceProtocol}=="d0", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b1d", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b45", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b46", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b4c", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b4e", TAG+="uaccess"
+EOF
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-The rule only matches Xbox (GIP) controllers. You only do this once.
+The rule matches Xbox (GIP) controllers as well as the Nano Controller /
+Pendragon family. You only do this once.
 
 ## 5. Connect the controller
 
@@ -170,7 +177,7 @@ over Bluetooth. `lsusb` lists everything on USB; an Xbox controller shows up as
 ### `info` or `update` fails with a permission error
 
 The udev rule from [step 4](#4-allow-xboxctl-to-use-the-controller) is missing
-or has not applied yet. Run the two commands again, then unplug and replug the
+or has not applied yet. Run the commands again, then unplug and replug the
 controller.
 
 Still stuck? Ask in the [discussions](https://github.com/bb441db/xboxctl/discussions).
